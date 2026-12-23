@@ -4,6 +4,10 @@ Record notable NOCA changes here. Release entries should correspond to published
 
 ## Unreleased
 
+### Fixed
+
+- `noca vm create --service-tag` installs the requested controller version on a clone of an existing base when it differs, and records the version that runs.
+
 ### Added
 
 - GitHub issue and pull-request templates and community policies from the previous repository.
