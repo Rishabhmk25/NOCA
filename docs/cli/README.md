@@ -80,7 +80,7 @@ The packaged skill source lives in `agent_skills/noca-cli/`. Use `noca agent-ski
 
 ### Usage
 
-After [starting the gateway](#openshell-gateway-lifecycle), use the same development release tag for the CLI, controllers and agent. Start with a fresh Multipass base. A previously provisioned `noca-vm-base` can reuse its installed controllers even with an explicit tag.
+After [starting the gateway](#openshell-gateway-lifecycle), use the same development release tag for the CLI, controllers and agent. Start with a fresh Multipass base. A previously provisioned `noca-vm-base` keeps its own controllers. If you pass a different tag, `vm create` installs that version on the new clone only.
 
 ```bash
 noca vm create --service-tag "$NOCA_TAG"

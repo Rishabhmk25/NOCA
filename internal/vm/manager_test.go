@@ -284,6 +284,7 @@ func TestManagerCreateClonesStoppedBaseWithoutReprovisioning(t *testing.T) {
 	}
 	_, packages, installer, status := configureCreateServiceDeployment(t, manager, "linux-x86_64")
 	status.active = false
+	manager.ServiceController = fakeVersionController{version: "0.0.66-dev-v29"}
 
 	var progress []CreateProgressEvent
 	record, err := manager.Create(context.Background(), CreateOptions{

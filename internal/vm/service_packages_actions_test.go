@@ -188,12 +188,12 @@ func TestDevelopmentCreateReinstallsOnExistingBase(t *testing.T) {
 		manager:                  &Manager{Store: NewFileStore(filepath.Join(t.TempDir(), "vms.yaml")), ServicePackages: packages, ServiceInstaller: installer, ServiceStatusChecker: checker},
 		requestedServicesVersion: "controllers-dev-1.2.3", baseExists: true, platform: "linux-arm64", progress: newCreateProgressReporter(nil),
 	}
-	version, reused, err := w.deployServices(t.Context())
+	version, err := w.deployServices(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reused || version != "dev-1.2.3" || installer.calls != 1 || packages.calls != 1 || checker.calls != 0 {
-		t.Fatalf("dev package not installed: %s reused=%v", version, reused)
+	if version != "dev-1.2.3" || installer.calls != 1 || packages.calls != 1 || checker.calls != 0 {
+		t.Fatalf("dev package not installed: %s", version)
 	}
 }
 

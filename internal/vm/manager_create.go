@@ -153,7 +153,7 @@ func (w *vmCreateWorkflow) run(ctx context.Context) (record Record, err error) {
 	if err = w.prepareServiceDeployment(ctx); err != nil {
 		return Record{}, err
 	}
-	servicesVersion, resolveExistingVersion, deployErr := w.deployServices(ctx)
+	servicesVersion, deployErr := w.deployServices(ctx)
 	if deployErr != nil {
 		return Record{}, deployErr
 	}
@@ -164,10 +164,6 @@ func (w *vmCreateWorkflow) run(ctx context.Context) (record Record, err error) {
 	if err = w.refreshServicesOnNewClone(ctx); err != nil {
 		return Record{}, err
 	}
-	if resolveExistingVersion {
-		servicesVersion = w.resolvedExistingServicesVersion()
-	}
-
 	record = w.buildRecord(servicesVersion)
 	w.reportPerformance()
 	if err = w.saveRecord(record); err != nil {
@@ -324,20 +320,51 @@ func (w *vmCreateWorkflow) prepareServiceDeployment(ctx context.Context) error {
 	return nil
 }
 
-func (w *vmCreateWorkflow) deployServices(ctx context.Context) (string, bool, error) {
+func (w *vmCreateWorkflow) deployServices(ctx context.Context) (string, error) {
 	if isRequestedDevelopmentServiceVersion(w.requestedServicesVersion) {
-		version, err := w.installServices(ctx)
-		return version, false, err
+		return w.installServices(ctx)
 	}
 	active, err := w.refreshExistingServices(ctx)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 	if active {
-		return "", true, nil
+		return w.reconcileExistingServices(ctx)
 	}
-	version, err := w.installServices(ctx)
-	return version, false, err
+	return w.installServices(ctx)
+}
+
+// reconcileExistingServices keeps the controllers that are already on the VM
+// unless a different version was requested, and returns the version that runs.
+func (w *vmCreateWorkflow) reconcileExistingServices(ctx context.Context) (string, error) {
+	installed, err := w.installedServicesVersion(ctx)
+	if err != nil {
+		return "", err
+	}
+	requested := w.pinnedServicesVersion()
+	if requested == "" || requested == installed {
+		return installed, nil
+	}
+	w.progress(CreateProgressDetail, CreateProgressStageDeployServices, fmt.Sprintf("installed NOCA services version %q differs from requested %q; installing the requested version", installed, requested))
+	return w.installServices(ctx)
+}
+
+// installedServicesVersion returns the version of the active stage on the VM,
+// or an empty string when it cannot be determined.
+func (w *vmCreateWorkflow) installedServicesVersion(ctx context.Context) (string, error) {
+	if w.manager.ServiceController == nil {
+		return "", nil
+	}
+	status, err := w.manager.ServiceController.ObserveServices(ctx, ServiceLifecycleOptions{
+		SecureCredentials: w.manager.Store.Secrets != nil,
+		ServiceAuthToken:  w.serviceAuthToken,
+		Connection:        w.connection,
+		Platform:          w.platform,
+	})
+	if err != nil {
+		return "", fmt.Errorf("read installed NOCA services version: %w", err)
+	}
+	return strings.TrimPrefix(status.Version, "v"), nil
 }
 
 func (w *vmCreateWorkflow) refreshExistingServices(ctx context.Context) (bool, error) {
@@ -387,7 +414,9 @@ func (w *vmCreateWorkflow) refreshRunningServices(ctx context.Context) error {
 	return refresher.RefreshServiceAuth(ctx, w.serviceAuthOptions(w.connection))
 }
 
-func (w *vmCreateWorkflow) resolvedExistingServicesVersion() string {
+// pinnedServicesVersion returns the requested version, or an empty string when
+// any version is acceptable.
+func (w *vmCreateWorkflow) pinnedServicesVersion() string {
 	if shouldResolveLatestServicePackageVersion(w.requestedServicesVersion) {
 		return ""
 	}
